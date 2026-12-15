@@ -69,7 +69,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     chmod +x $out/share/larp/linux/*.sh
 
     # makeWrapper, not wrapProgram: the scripts locate the package from their own path.
-    makeWrapper $out/share/larp/linux/run.sh $out/bin/larp-run --prefix PATH : ${runtimePath}
+    makeWrapper $out/share/larp/linux/run.sh $out/bin/larp-run \
+      --prefix PATH : ${runtimePath} \
+      --run ${lib.escapeShellArg (import ../../lib/declared-args.nix "GTAVI_LARP_ARGS")}
     makeWrapper $out/share/larp/linux/setup.sh $out/bin/larp-setup --prefix PATH : ${runtimePath}
 
     install -Dm755 ${../../lib/title-launcher.sh} $out/bin/larp
@@ -95,16 +97,30 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     (makeDesktopItem {
       name = "larp";
       desktopName = "LarpCity";
-      comment = "Run an Xbox Series title through Proton";
-      extraConfig."Comment[fr]" = "Lance un titre Xbox Series sous Proton";
+      genericName = "GTA VI compatibility layer";
+      comment = "Play the Xbox Series release of Grand Theft Auto VI (GTA 6) on Linux through Proton, from your own copy of the game";
       exec = "larp";
       icon = "larp";
       categories = [ "Game" ];
+      keywords = [
+        "GTA"
+        "GTA 6"
+        "GTA6"
+        "GTA VI"
+        "Grand Theft Auto"
+        "Xbox"
+        "Proton"
+      ];
+      extraConfig = {
+        "GenericName[fr]" = "Couche de compatibilité pour GTA VI";
+        "Comment[fr]" =
+          "Jouer à la version Xbox Series de Grand Theft Auto VI (GTA 6) sous Linux via Proton, à partir de votre propre copie du jeu";
+      };
     })
   ];
 
   meta = {
-    description = "Compatibility layer that runs an Xbox Series title through Proton (prebuilt release)";
+    description = "Compatibility layer that runs the Xbox Series release of Grand Theft Auto VI (GTA 6) through Proton (prebuilt release)";
     homepage = "https://github.com/larpcity/larp";
     # larp.exe is GPL; the zip also ships DLSS, FidelityFX, Agility SDK and MSVC runtime DLLs.
     license = with lib.licenses; [

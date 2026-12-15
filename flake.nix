@@ -26,6 +26,10 @@
     {
       overlays.default = final: _prev: packagesFor final;
 
+      nixosModules.default = import ./modules/nixos.nix;
+
+      homeManagerModules.default = import ./modules/home-manager.nix;
+
       packages = lib.genAttrs systems (
         system:
         packagesFor (

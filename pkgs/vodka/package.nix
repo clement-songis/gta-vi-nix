@@ -14,6 +14,8 @@
   gnugrep,
   umu-launcher,
   kdePackages,
+  # A uw-options.ini for the built-in ultrawide patches.
+  ultrawideOptions ? null,
 }:
 
 # VODKA's portable Windows release, run from the store through the release's
@@ -57,10 +59,15 @@ let
   ];
 
   # run.sh takes the game path and its settings from the environment only;
-  # this file is where the desktop launcher saves the game folder.
+  # this file is where the desktop launcher saves the game folder. As with
+  # larp's own linux.env, a variable that is already set keeps its value.
   loadConfig = ''
     config="''${XDG_CONFIG_HOME:-$HOME/.config}/vodka/linux.env"
-    if [ -f "$config" ]; then set -a; . "$config"; set +a; fi
+    if [ -f "$config" ]; then
+      environment=$(export -p)
+      set -a; . "$config"; set +a
+      eval "$environment"
+    fi
   '';
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
@@ -103,14 +110,21 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     # The zip stores the scripts without their executable bit.
     chmod +x $out/share/vodka/linux/*.sh
     install -m444 ${d3dcompiler} $out/share/vodka/d3dcompiler_47.dll
+    # vodka.exe only looks for this file in the ultrawide folder beside itself.
+    ${lib.optionalString (ultrawideOptions != null) ''
+      install -Dm444 ${ultrawideOptions} $out/share/vodka/ultrawide/uw-options.ini
+    ''}
 
     # makeWrapper, not wrapProgram: the scripts locate the package from their own path.
-    for script in run setup; do
-      makeWrapper $out/share/vodka/linux/$script.sh $out/bin/vodka-$script \
-        --prefix PATH : ${runtimePath} \
-        --run ${lib.escapeShellArg loadConfig} \
-        --set-default LARP_FSR_PATH ${fsr}
-    done
+    makeWrapper $out/share/vodka/linux/run.sh $out/bin/vodka-run \
+      --prefix PATH : ${runtimePath} \
+      --run ${lib.escapeShellArg loadConfig} \
+      --run ${lib.escapeShellArg (import ../../lib/declared-args.nix "GTAVI_VODKA_ARGS")} \
+      --set-default LARP_FSR_PATH ${fsr}
+    makeWrapper $out/share/vodka/linux/setup.sh $out/bin/vodka-setup \
+      --prefix PATH : ${runtimePath} \
+      --run ${lib.escapeShellArg loadConfig} \
+      --set-default LARP_FSR_PATH ${fsr}
 
     install -Dm755 ${../../lib/title-launcher.sh} $out/bin/vodka
     wrapProgram $out/bin/vodka \
@@ -143,16 +157,30 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     (makeDesktopItem {
       name = "vodka";
       desktopName = "VODKA";
-      comment = "Run an Xbox Series title through Proton";
-      extraConfig."Comment[fr]" = "Lance un titre Xbox Series sous Proton";
+      genericName = "GTA VI compatibility layer";
+      comment = "Performance fork of LarpCity: play the Xbox Series release of Grand Theft Auto VI (GTA 6) on Linux through Proton, from your own copy of the game";
       exec = "vodka";
       icon = "vodka";
       categories = [ "Game" ];
+      keywords = [
+        "GTA"
+        "GTA 6"
+        "GTA6"
+        "GTA VI"
+        "Grand Theft Auto"
+        "Xbox"
+        "Proton"
+      ];
+      extraConfig = {
+        "GenericName[fr]" = "Couche de compatibilité pour GTA VI";
+        "Comment[fr]" =
+          "Fork de LarpCity axé sur les performances : jouer à la version Xbox Series de Grand Theft Auto VI (GTA 6) sous Linux via Proton, à partir de votre propre copie du jeu";
+      };
     })
   ];
 
   meta = {
-    description = "Performance-focused fork of the larp Xbox Series compatibility layer, run through Proton (prebuilt release)";
+    description = "Performance-focused fork of LarpCity, running the Xbox Series release of Grand Theft Auto VI (GTA 6) through Proton (prebuilt release)";
     homepage = "https://github.com/skuza-oss/vodka";
     # vodka.exe is GPL; the package adds Microsoft's shader compiler and AMD's FSR DLLs.
     license = with lib.licenses; [
